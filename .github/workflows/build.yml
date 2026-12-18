@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nodejs npm libsdl2-2.0-0 libglib2.0-0 \
+            libpixman-1-0 zlib1g libsndio7.0
+
+      - name: Install Pebble tool
+        run: |
+          pip install uv
+          uv tool install pebble-tool
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install SDK
+        run: pebble sdk install latest
+
+      - name: Build
+        run: pebble build
+
+      - name: Upload PBW
+        uses: actions/upload-artifact@v4
+        with:
+          name: uk-rail-pinned-pbw
+          path: build/uk-rail-pinned.pbw
