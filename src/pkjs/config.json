@@ -1,0 +1,86 @@
+[
+  {
+    "type": "heading",
+    "defaultValue": "UK Rail"
+  },
+  {
+    "type": "section",
+    "items": [
+      {
+        "type": "heading",
+        "defaultValue": "Timetable Source"
+      },
+      {
+        "type": "select",
+        "messageKey": "DataSource",
+        "label": "Source",
+        "defaultValue": "server",
+        "options": [
+          {
+            "label": "UK Rail",
+            "value": "server"
+          },
+          {
+            "label": "Personal Key",
+            "value": "personal"
+          }
+        ]
+      },
+      {
+        "type": "text",
+        "id": "about-server",
+        "defaultValue": "Live departures from National Rail, fetched for you by the UK Trains server. Nothing to set up &ndash; no account and no key needed."
+      },
+      {
+        "type": "text",
+        "id": "about-personal",
+        "defaultValue": "Live departures straight from National Rail, using your own free key. If your key ever stops working, the app carries on through the UK Trains server and tells you on your watch."
+      }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      {
+        "type": "heading",
+        "id": "key-heading",
+        "defaultValue": "Your key"
+      },
+      {
+        "type": "input",
+        "messageKey": "ApiKey",
+        "label": "Consumer key",
+        "attributes": {
+          "placeholder": "paste your consumer key"
+        }
+      },
+      {
+        "type": "input",
+        "messageKey": "ApiBase",
+        "label": "Base URL (advanced)",
+        "description": "Leave blank unless your Rail Data Marketplace dashboard shows a different base URL for your subscription.",
+        "attributes": {
+          "placeholder": "leave blank for default"
+        }
+      }
+    ]
+  },
+  {
+    "type": "section",
+    "items": [
+      {
+        "type": "heading",
+        "id": "howto-heading",
+        "defaultValue": "Getting a free key"
+      },
+      {
+        "type": "text",
+        "defaultValue": "<ol style='list-style:decimal;padding-left:1.4em;margin:0'><li>Create an account at <a href='https://raildata.org.uk'>raildata.org.uk</a> (the Rail Data Marketplace).</li><li>In the catalogue, find <b>Live Departure Board</b> (LDBWS) and subscribe, accepting the licence.</li><li><b>Approval is manual and can take up to ~24 hours</b> &ndash; you'll get an email once your subscription is active.</li><li>Open the product &rarr; <b>Specification</b> tab &rarr; copy your <b>Consumer key</b>.</li><li>Paste it above and tap Save.</li></ol>"
+      }
+    ]
+  },
+  {
+    "type": "submit",
+    "defaultValue": "Save"
+  }
+]

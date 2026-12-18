@@ -1,0 +1,10 @@
+# Build output
+build/
+.lock-waf_linux_build
+
+# Dependencies
+node_modules/
+
+# Editor / OS cruft
+.DS_Store
+*.swp

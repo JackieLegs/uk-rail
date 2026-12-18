@@ -1,0 +1,65 @@
+{
+    "sdkVersion": "3",
+    "watchapp": {
+        "watchface": false
+    },
+    "messageKeys": {
+        "Command": 0,
+        "ArgFrom": 1,
+        "ArgTo": 2,
+        "ArgIndex": 3,
+        "Seq": 4,
+        "Rows": 5,
+        "More": 6,
+        "ErrorText": 7,
+        "ResolvedCode": 8,
+        "ResolvedName": 9,
+        "Clock12": 10,
+        "DepCount": 11,
+        "PinServiceId": 12,
+        "PinDepTime": 13,
+        "PinArrTime": 14,
+        "PinDepMin": 15,
+        "PinArrMin": 16
+    },
+    "resources": {
+        "media": []
+    },
+    "projectType": "native",
+    "capabilities": [
+        "configurable"
+    ],
+    "uuid": "865f3853-24b1-4e83-b764-383ea2c847b0",
+    "enableMultiJS": true,
+    "displayName": "UK Rail Pinned",
+    "targetPlatforms": [
+        "emery",
+        "chalk",
+        "diorite",
+        "basalt"
+    ],
+    "name": "uk-rail-pinned",
+    "shortName": "Rail Pinned",
+    "longName": "UK Rail Pinned",
+    "versionLabel": "0.1.0",
+    "companyName": "Personal fork",
+    "appKeys": {
+        "Command": 0,
+        "ArgFrom": 1,
+        "ArgTo": 2,
+        "ArgIndex": 3,
+        "Seq": 4,
+        "Rows": 5,
+        "More": 6,
+        "ErrorText": 7,
+        "ResolvedCode": 8,
+        "ResolvedName": 9,
+        "Clock12": 10,
+        "DepCount": 11,
+        "PinServiceId": 12,
+        "PinDepTime": 13,
+        "PinArrTime": 14,
+        "PinDepMin": 15,
+        "PinArrMin": 16
+    }
+}

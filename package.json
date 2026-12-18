@@ -1,0 +1,56 @@
+{
+  "name": "uk-rail-pinned",
+  "author": "Personal fork",
+  "version": "0.1.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {
+    "pebble-clay": "^1.0.4"
+  },
+  "pebble": {
+    "displayName": "UK Rail Pinned",
+    "uuid": "865f3853-24b1-4e83-b764-383ea2c847b0",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "emery",
+      "chalk",
+      "diorite",
+      "basalt"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "Command",
+      "ArgFrom",
+      "ArgTo",
+      "ArgIndex",
+      "Seq",
+      "Rows",
+      "More",
+      "ErrorText",
+      "ResolvedCode",
+      "ResolvedName",
+      "Clock12",
+      "DepCount",
+      "PinServiceId",
+      "PinDepTime",
+      "PinArrTime",
+      "PinDepMin",
+      "PinArrMin"
+    ],
+    "resources": {
+      "media": []
+    },
+    "capabilities": [
+      "configurable"
+    ],
+    "shortName": "Rail Pinned",
+    "longName": "UK Rail Pinned",
+    "companyName": "Personal fork",
+    "projectType": "native"
+  }
+}
