@@ -100,6 +100,31 @@ Row `kind` field: `K` = head block, `W` = wrapped text, plus a status char
 red/cancelled) — the original UK Rail scheme. A 7th field (`extra`, after
 `sub2`) carries the carriage count / formation note, drawn small and grey.
 
+## Automated releases
+
+Pushes to `main` that touch source run `.github/workflows/release.yml`:
+
+1. **version** – bumps the semver from the commit-message label
+   (`MAJOR:`/`BREAKING` → major, `FEAT:` → minor, otherwise patch) and
+   collects release notes from the commits since the last tag.
+2. **build** – stamps the version, `pebble build`, smoke-tests the built
+   JS bundle, uploads the PBW as a workflow artifact.
+3. **publish** – `pebble publish --non-interactive` uploads the PBW to
+   the Pebble appstore with the release notes, authenticating via GitHub
+   OIDC (`id-token: write`, no stored secret), then tags the commit and
+   cuts a GitHub release with the PBW attached.
+
+Prerequisites (one-time):
+- The app's UUID must already exist in the Pebble appstore under your
+  account — do the **first** publish interactively (`pebble login` then
+  `pebble publish`) or via the Developer Dashboard, so the listing
+  fields (name, description, category, icons, screenshots) are set by
+  a human. Subsequent releases only need the PBW + notes.
+- `pebble publish` rejects versions that were already used; the
+  tag-driven bump keeps versions monotonic.
+
+`ci.yml` runs the build on pull requests for fast feedback.
+
 ## Verified
 
 - Compiles clean on SDK 4.44 (pebble-tool 5.5.0) for emery/chalk/diorite/basalt.
