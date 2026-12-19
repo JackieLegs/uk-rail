@@ -30,8 +30,15 @@ jobs:
       - name: Build
         run: pebble build
 
+      # The Pebble tool names the output after the project DIRECTORY, not
+      # package.json's "name" field - on a fresh checkout that is the repo
+      # name (uk-rail), not uk-rail-pinned. Match any .pbw instead.
+      - name: Show build output
+        run: ls -la build/ && ls -la build/*.pbw
+
       - name: Upload PBW
         uses: actions/upload-artifact@v4
         with:
-          name: uk-rail-pinned-pbw
-          path: build/uk-rail-pinned.pbw
+          name: uk-rail-pbw
+          path: build/*.pbw
+          if-no-files-found: error
