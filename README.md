@@ -20,6 +20,14 @@ the journey.**
   + platform at the start, arrival time at the end, every calling point.
 - **Pin** – long-press UP on a train to pin it. Up to 10 pins, stored on the
   phone (`pinnedTrains` in localStorage) and mirrored on the watch.
+- **Platform-change alerts** – the platform at pin time is remembered;
+  whenever a board shows a different platform for a pinned train (checked
+  on every pinned-list refresh AND every departures fetch), the watch shows
+  "LEI>NOT PLATFORM CHANGE: 3 > 5" and vibrates. One alert per change, not
+  per sync. Note: LDBWS only reports the platform at the board's own
+  station and calling points carry no platform field, so this covers the
+  DEPARTURE platform; the arrival platform would need the (unproxied)
+  GetArrivalBoard operation.
 - **Reminders** – each pin schedules two on-watch timers:
   - when the train is due to **depart your start station**, and
   - when it is due to **arrive at your destination**.

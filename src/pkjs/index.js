@@ -311,6 +311,43 @@ function removePin(serviceId) {
   storePins(loadPins().filter(function (x) { return x.serviceId !== serviceId; }));
 }
 
+// Tell the watch a pinned train changed platform. Shared by the pinned-list
+// refresh and the departures sweep so the alert fires once per change.
+function alertPlatformChange(pin, oldPlatform, newPlatform) {
+  enqueue({
+    'Seq': 0, 'Rows': '',
+    'PinServiceId': pin.serviceId,
+    'PinPlatformOld': oldPlatform,
+    'PinPlatformNew': newPlatform,
+  });
+}
+
+// Check every pinned train against a board's services. Any whose live
+// platform differs from the pinned one triggers an alert and updates the
+// stored value, so the user is told once per change.
+function sweepPinsForPlatformChanges(services) {
+  var pins = loadPins();
+  if (pins.length === 0 || !services || !services.length) return;
+  var changed = false;
+  pins.forEach(function (p) {
+    for (var i = 0; i < services.length; i++) {
+      var sv = services[i];
+      if (sv.serviceID !== p.serviceId) continue;
+      var live = sv.platform ? String(sv.platform) : '';
+      if (live && p.depPlatform && live !== p.depPlatform) {
+        alertPlatformChange(p, p.depPlatform, live);
+        p.depPlatform = live;
+        changed = true;
+      } else if (live && !p.depPlatform) {
+        p.depPlatform = live;   // first sight; nothing to alert about
+        changed = true;
+      }
+      break;
+    }
+  });
+  if (changed) storePins(pins);
+}
+
 // Find a service by id on a board response.
 function findService(data, serviceId) {
   if (!data) return null;
@@ -338,7 +375,7 @@ function minsUntil(hhmm) {
 // be '') and status 'G'/'D'/'C'/' '.
 function pinTimes(pin, fromSv, toSv) {
   var out = { depSched: pin.dep || '', depLive: '', arrSched: pin.arr || '',
-              arrLive: '', status: ' ' };
+              arrLive: '', status: ' ', platform: '' };
 
   var sv = fromSv || toSv;
   if (sv) {
@@ -347,6 +384,13 @@ function pinTimes(pin, fromSv, toSv) {
     if (sv.isCancelled || sv.etd === 'Cancelled') out.status = ST_BAD;
     else if (sv.etd && sv.etd !== 'On time') out.status = ST_LATE;
     else if (sv.etd === 'On time' || sv.etd) out.status = ST_GOOD;
+    // Live platform. NOTE: LDBWS only ever reports the platform at the
+    // station the board is FOR, and calling points carry no platform field,
+    // so the arrival platform at the destination is NOT available from the
+    // boards we use - alerts cover the departure platform only. (The
+    // GetArrivalBoard operation would cover the other end, but the UK Rail
+    // proxy does not expose it - 404 as of 2026-12-19.)
+    if (sv.platform) out.platform = String(sv.platform);
   }
 
   // Arrival: from the calling points of whichever board we saw the train on.
@@ -443,6 +487,23 @@ function sendPinned(seq, use12) {
       var changed = false;
       if (times.depSched && times.depSched !== p.dep) { p.dep = times.depSched; changed = true; }
       if (times.arrSched && times.arrSched !== p.arr) { p.arr = times.arrSched; changed = true; }
+
+      // Platform-change alert. The platform at pin time is remembered in
+      // depPlatform; whenever a board shows a DIFFERENT platform for the
+      // same service, tell the watch (PinPlatformOld/PinPlatformNew) and
+      // update the remembered value so we alert once per change, not on
+      // every sync.
+      var oldPlatform = p.depPlatform;
+      if (times.platform && times.platform !== p.depPlatform) {
+        p.depPlatform = times.platform;
+        changed = true;
+        if (oldPlatform) {
+          // Only alert when there was a platform to change FROM - a pin
+          // made before this field existed has none.
+          alertPlatformChange(p, oldPlatform, times.platform);
+        }
+      }
+
       if (changed) savePin(p);
 
       var depMin = minsUntil(times.depLive || times.depSched);
@@ -458,6 +519,7 @@ function sendPinned(seq, use12) {
       var sub = subParts.length ? subParts.join('  ')
               : status === ST_BAD ? 'Cancelled'
               : status === ST_LATE ? 'Delayed' : 'On time';
+      if (times.platform) sub += '  Pl.' + times.platform;
 
       rowsOut.push({
         text: depText + ' > ' + fmtTime(times.arrSched, use12),
@@ -500,6 +562,7 @@ function addPinFromList(seq, index, use12) {
     to: lastTo,
     dep: sv.std || '',
     arr: '',
+    depPlatform: sv.platform ? String(sv.platform) : '',  // for change alerts
     when: Date.now(),
   };
 
@@ -648,6 +711,13 @@ function getDepartures(seq, from, to, use12, want) {
 function deliver(seq, services, to, use12, n) {
     lastServices = services;
     lastTo = (to || '').toUpperCase();
+
+    // Platform-change sweep: any pinned train appearing on this board gets
+    // its platform checked against the pinned value. Free - the data is
+    // already in hand - and it means the alert fires the moment the user
+    // opens a board, not only when the Pinned screen is opened.
+    sweepPinsForPlatformChanges(services);
+
     var now = nowMinutes();
     function sortKey(sv) {
       var hhmm = sv.std || '';

@@ -58,6 +58,8 @@ enum {
   KEY_PIN_ARR_TIME = 14,    // cstring "HH:MM"
   KEY_PIN_DEP_MIN = 15,     // int16 minutes until departure (-1 unknown)
   KEY_PIN_ARR_MIN = 16,     // int16 minutes until arrival (-1 unknown)
+  KEY_PIN_PLATFORM_OLD = 17, // cstring: platform the pin remembered
+  KEY_PIN_PLATFORM_NEW = 18, // cstring: platform the board now shows
 };
 
 // Commands sent to the phone JS.
@@ -730,6 +732,33 @@ static void station_window_load(Window *w) {
 
 static void inbox_received_handler(DictionaryIterator *iter, void *ctx) {
   Tuple *t;
+
+  // Platform change on a pinned train: the phone detected the board now
+  // shows a different platform than the one pinned. Shout about it.
+  Tuple *plat_old = dict_find(iter, KEY_PIN_PLATFORM_OLD);
+  Tuple *plat_new = dict_find(iter, KEY_PIN_PLATFORM_NEW);
+  Tuple *plat_sid = dict_find(iter, KEY_PIN_SERVICE_ID);
+  if (plat_old && plat_new && plat_old->length > 1 && plat_new->length > 1) {
+    // Name the pin by its route where we can, so the user knows WHICH
+    // train moved platforms when several are pinned.
+    static char buf[96];
+    const char *route = "";
+    if (plat_sid && plat_sid->length > 1) {
+      for (int i = 0; i < pin_count; i++) {
+        if (strcmp(pins[i].service_id, plat_sid->value->cstring) == 0) {
+          static char r[48];
+          snprintf(r, sizeof(r), "%s>%s ", pins[i].from_crs, pins[i].to_crs);
+          route = r;
+          break;
+        }
+      }
+    }
+    snprintf(buf, sizeof(buf), "%sPLATFORM CHANGE: %s > %s",
+             route, plat_old->value->cstring, plat_new->value->cstring);
+    status_set(buf);
+    vibes_long_pulse();
+    // Fall through: the message may also carry refreshed Rows/pin data.
+  }
 
   // Pin data attached to a rows message (list_pins / pin_add / track_pin).
   Tuple *sid = dict_find(iter, KEY_PIN_SERVICE_ID);
