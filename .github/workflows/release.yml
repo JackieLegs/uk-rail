@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'wscript'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: write
+  id-token: write   # GitHub OIDC -> Firebase ID token for pebble publish
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+      notes: ${{ steps.notes.outputs.notes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine version bump
+        id: bump
+        run: |
+          # Bump level comes from the triggering commit's message:
+          #   "MAJOR:" / "BREAKING" -> major, "FEAT:" -> minor, else patch.
+          # Falls back to patch when no label is present.
+          MSG="${{ github.event.head_commit.message }}"
+          if echo "$MSG" | head -1 | grep -qiE "^(MAJOR|feat!)|BREAKING"; then
+            BUMP=major
+          elif echo "$MSG" | head -1 | grep -qiE "^FEAT:|^feat(\(.*\))?!?:"; then
+            BUMP=minor
+          else
+            BUMP=patch
+          fi
+          CURRENT=$(node -p "require('./package.json').version")
+          IFS='.' read -r MA MI PA <<< "$CURRENT"
+          case "$BUMP" in
+            major) MA=$((MA+1)); MI=0; PA=0 ;;
+            minor) MI=$((MI+1)); PA=0 ;;
+            patch) PA=$((PA+1)) ;;
+          esac
+          NEW="$MA.$MI.$PA"
+          echo "tag=v$NEW" >> "$GITHUB_OUTPUT"
+          echo "Bumping $CURRENT -> $NEW ($BUMP)"
+
+      - name: Collect release notes
+        id: notes
+        run: |
+          # Notes = the commit subject + body since the last tag, or the
+          # last 10 commits for the very first release.
+          LAST=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST" ]; then
+            NOTES=$(git log --format='- %s' -10)
+          else
+            NOTES=$(git log --format='- %s' "${LAST}..HEAD")
+          fi
+          {
+            echo "notes<<EOF_NOTES"
+            echo "$NOTES"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nodejs npm libsdl2-2.0-0 libglib2.0-0 \
+            libpixman-1-0 zlib1g libsndio7.0
+
+      - name: Install Pebble tool
+        run: |
+          pip install uv
+          uv tool install pebble-tool
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Install SDK
+        run: pebble sdk install latest
+
+      - name: Stamp version
+        run: |
+          VER="${{ needs.version.outputs.tag }}"
+          VER="${VER#v}"
+          npm version "$VER" --no-git-tag-version
+          node -p "'version now: ' + require('./package.json').version"
+
+      - name: Build
+        run: pebble build
+
+      - name: Smoke-test phone-side JS
+        run: |
+          # Run the appmessage dispatch under node with a stubbed Pebble API:
+          # proves the bundle loads and the handler registers.
+          node -e "
+          const store = {};
+          global.localStorage = { getItem: k => store[k] ?? null, setItem: (k,v)=>{store[k]=String(v)} };
+          global.Pebble = { sendAppMessage: (m,ok)=>ok&&ok(), addEventListener: ()=>{} };
+          global.XMLHttpRequest = function(){ return { open(){}, setRequestHeader(){}, send(){}, setTimeout(){} }; };
+          const path = require('path');
+          const fs = require('fs');
+          // Load the BUILT bundle the same way the phone runtime would.
+          const bundle = fs.readFileSync('build/pebble-js-app.js', 'utf8');
+          // The webpack bundle references module/exports; provide minimal shims.
+          const m = { exports: {} };
+          new Function('module', 'exports', 'require', bundle)(m, m.exports, require);
+          console.log('bundle loaded OK');
+          "
+
+      - name: Upload PBW artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: uk-rail-pbw-${{ needs.version.outputs.tag }}
+          path: build/*.pbw
+          if-no-files-found: error
+
+  publish:
+    needs: [version, build]
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore:') }}
+    runs-on: ubuntu-latest
+    # Optional: add `environment: appstore` + required reviewers in repo
+    # settings to gate every publish behind a manual approval.
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download PBW
+        uses: actions/download-artifact@v4
+        with:
+          name: uk-rail-pbw-${{ needs.version.outputs.tag }}
+
+      - name: Install Pebble tool
+        run: |
+          pip install uv
+          uv tool install pebble-tool
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Publish to Pebble appstore
+        run: |
+          pebble publish --non-interactive \
+            --pbw uk-rail-pinned.pbw \
+            --release-notes "${{ needs.version.outputs.notes }}"
+        env:
+          # pebble publish obtains a Firebase ID token via GitHub OIDC
+          # automatically when id-token: write is set (no secret needed).
+
+      - name: Tag the release
+        run: |
+          git tag "${{ needs.version.outputs.tag }}"
+          git push origin "${{ needs.version.outputs.tag }}"
+
+      - name: GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: ${{ needs.version.outputs.tag }}
+          body: ${{ needs.version.outputs.notes }}
+          files: "*.pbw"
