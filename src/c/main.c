@@ -331,6 +331,7 @@ typedef struct {
   char code2[64];
   char kind;
   char status;
+  char extra[48];    // carriage count / formation note, drawn in small grey
 } Row;
 
 #define MAX_ROWS 40
@@ -354,10 +355,10 @@ static void rows_parse(const char *packed) {
     memcpy(buf, p, len);
     buf[len] = 0;
 
-    char *fields[5] = {0};
+    char *fields[6] = {0};
     int nf = 0;
     char *tok = strtok(buf, "\t");
-    while (tok && nf < 5) { fields[nf++] = tok; tok = strtok(NULL, "\t"); }
+    while (tok && nf < 6) { fields[nf++] = tok; tok = strtok(NULL, "\t"); }
     if (nf > 0) strlcpy(r->text,  fields[0], sizeof(r->text));
     if (nf > 1) strlcpy(r->sub,   fields[1], sizeof(r->sub));
     if (nf > 2) strlcpy(r->code,  fields[2], sizeof(r->code));
@@ -369,6 +370,7 @@ static void rows_parse(const char *packed) {
         if (c == ST_GOOD || c == ST_LATE || c == ST_BAD) r->status = c;
       }
     }
+    if (nf > 5) strlcpy(r->extra, fields[5], sizeof(r->extra));
     free(buf);
     row_count++;
     if (!nl) break;
@@ -407,11 +409,11 @@ static GColor status_colour(char st) {
 
 // ---- Row rendering --------------------------------------------------------------
 
-static TextLayer *row_layers[MAX_ROWS][3];   // [row][0 text, 1 sub, 2 tail]
+static TextLayer *row_layers[MAX_ROWS][4];   // [row][0 text, 1 sub, 2 tail, 3 extra]
 
 static void rows_render(bool detail) {
   for (int i = 0; i < MAX_ROWS; i++) {
-    for (int k = 0; k < 3; k++) {
+    for (int k = 0; k < 4; k++) {
       if (row_layers[i][k]) {
         text_layer_destroy(row_layers[i][k]);
         row_layers[i][k] = NULL;
@@ -454,6 +456,17 @@ static void rows_render(bool detail) {
       scroll_layer_add_child(scroll, text_layer_get_layer(xl));
       row_layers[i][2] = xl;
       sub_y += 14;
+    }
+    // Carriage count / formation note, small and grey under the destination.
+    if (r->extra[0]) {
+      TextLayer *el = text_layer_create(GRect(0, sub_y, 140, 14));
+      text_layer_set_background_color(el, GColorClear);
+      text_layer_set_font(el, fonts_get_system_font(FONT_KEY_GOTHIC_14));
+      text_layer_set_text_color(el, GColorLightGray);
+      text_layer_set_text(el, r->extra);
+      scroll_layer_add_child(scroll, text_layer_get_layer(el));
+      row_layers[i][3] = el;
+      sub_y += 13;
     }
     y = sub_y + (detail ? 6 : 5);
   }

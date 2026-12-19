@@ -28,6 +28,11 @@ the journey.**
   (the true OS-level reminder service is not exposed in SDK 4.44's public
   headers). When the phone next syncs a pinned train it pushes refreshed
   live times and the watch re-arms the timers.
+- **Carriage count** – every departure row and the detail screen show the
+  train's scheduled formation ("5 cars") from LDBWS's `length` field, with
+  same-day formation changes flagged ("part runs from …", "reversed
+  formation"). Operators that don't report a length (e.g. some
+  CrossCountry services send `length: 0`) simply show nothing.
 - **Pinned screen** – every pinned train with live departure/arrival times,
   countdowns, and on-time/delayed/cancelled status. Tracked against the
   origin board *and* the destination board (with a look-back), so tracking
@@ -84,7 +89,8 @@ Phone -> watch: `Seq`, `Rows` (packed `text\tsub\tcode\tcode2\tkind` lines,
 
 Row `kind` field: `K` = head block, `W` = wrapped text, plus a status char
 `G`/`D`/`C` that colours the sub line (green-ish/on-time, amber/delayed,
-red/cancelled) — the original UK Rail scheme.
+red/cancelled) — the original UK Rail scheme. A 7th field (`extra`, after
+`sub2`) carries the carriage count / formation note, drawn small and grey.
 
 ## Verified
 

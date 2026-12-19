@@ -575,6 +575,30 @@ function trackPin(seq, index, use12) {
 
 // ---- Departures (simplified from UK Rail: single CRS pair, no groups) --------
 
+// ---- Train length (carriages) -----------------------------------------------
+//
+// LDBWS carries the consist length on every service as `length` (verified
+// against the live gateway 2026-12-19: EM services report 5 or 10, a local
+// 2-car service reports 2). Two caveats, both seen in live data:
+//   - CrossCountry services report length: 0, meaning "not supplied"
+//   - the figure is the SCHEDULED formation; detachFront/isReverseFormation
+//     flag same-day changes Darwin knows about
+// Returns "" when no length is known, so callers can omit the field entirely.
+function lengthLabel(sv) {
+  var n = sv && sv.length;
+  if (typeof n !== 'number' || !(n > 0)) return '';
+  return n + (n === 1 ? ' car' : ' cars');
+}
+
+// Formation quirks worth surfacing next to the length.
+function formationNote(sv) {
+  if (!sv) return '';
+  if (sv.detachFront) return 'part runs from ' +
+      (locationName(sv.origin) || 'origin');
+  if (sv.isReverseFormation) return 'reversed formation';
+  return '';
+}
+
 // Does this service reach `toCrs`? Checks the destination and the calling
 // points that came with the board. Used as a client-side fallback when the
 // gateway's filterCrs comes back empty (it does this sometimes - the original
@@ -648,12 +672,17 @@ function deliver(seq, services, to, use12, n) {
       var status = st === 'Cancelled' ? ST_BAD
                  : (mins !== null && mins > 0) ? ST_LATE
                  : st === 'On time' ? ST_GOOD : ' ';
+      // Carriage count rides in `extra`, drawn small beside the destination:
+      // "13:18  Nottingham  |  Pl.2  5 cars".
+      var len = sv.__bus ? '' : lengthLabel(sv);
+      var note = sv.__bus ? '' : formationNote(sv);
       return {
         text: fmtTime(std, use12),
         code2: dest,
         sub: sv.__bus ? 'Replacement bus' : st,
         code: sv.platform ? String(sv.platform) : '',
         kind: mark('', status === ' ' ? '' : status),
+        extra: len ? (len + (note ? ' - ' + note : '')) : '',
       };
     }), 0, null);
 }
@@ -671,14 +700,22 @@ function getDetail(seq, index, use12) {
              : (mins !== null && mins > 0) ? ST_LATE
              : (sv.etd && sv.etd !== 'On time') ? ST_LATE : ST_GOOD;
 
-  // Head block: departure end.
+  // Head block: departure end. The carriage count goes on its own line so
+  // it never competes with the running status for space:
+  //   13:18                    <- big
+  //   Exp 13:25 | Pl.2         <- status + platform
+  //   Sheffield - 5 cars       <- destination + formation
+  var depStatus = cancelled ? 'Cancelled'
+       : mins !== null && mins > 0 ? 'Exp ' + fmtTime(sv.etd, use12)
+       : sv.etd && sv.etd !== 'On time' ? sv.etd : 'On time';
+  var len = lengthLabel(sv);
+  var note = formationNote(sv);
   rows.push({
     text: fmtTime(std, use12),
-    sub: cancelled ? 'Cancelled'
-       : mins !== null && mins > 0 ? 'Exp ' + fmtTime(sv.etd, use12)
-       : sv.etd && sv.etd !== 'On time' ? sv.etd : 'On time',
-    code: sv.platform ? String(sv.platform) : '',
-    code2: locationName(sv.destination) || lastTo,
+    sub: depStatus + (sv.platform ? ' | Pl.' + sv.platform : ''),
+    code: '',
+    code2: (locationName(sv.destination) || lastTo) +
+           (len ? ' - ' + len : '') + (note ? ' (' + note + ')' : ''),
     kind: mark('K', status === ' ' ? '' : status),
   });
 
