@@ -149,9 +149,8 @@ jobs:
           pebble publish --non-interactive \
             --pbw uk-rail-pinned.pbw \
             --release-notes "${{ needs.version.outputs.notes }}"
-        env:
-          # pebble publish obtains a Firebase ID token via GitHub OIDC
-          # automatically when id-token: write is set (no secret needed).
+        # pebble publish obtains a Firebase ID token via GitHub OIDC
+        # automatically when id-token: write is set (no secret needed).
 
       - name: Tag the release
         run: |
