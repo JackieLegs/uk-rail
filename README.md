@@ -79,6 +79,7 @@ Note: `appinfo.json` is kept for reference only; the build reads
 | Detail     | long-press UP        | pin this train            |
 | Detail/Pinned | long-press DOWN   | unpin selected            |
 | Any list   | BACK                 | previous screen           |
+| Any list   | long-press BACK      | toggle Pinned <-> Departures |
 | Station    | UP / DOWN            | change letter             |
 | Station    | SELECT               | next slot, then SAVE      |
 

@@ -556,6 +556,17 @@ static void back_click_handler(ClickRecognizerRef ref, void *ctx) {
   }
 }
 
+// Long-press BACK toggles between the Pinned list and the Departures board.
+static void toggle_list_long(ClickRecognizerRef ref, void *ctx) {
+  (void)ref; (void)ctx;
+  if (screen == SCREEN_DETAIL) return;
+  screen = (screen == SCREEN_PINNED) ? SCREEN_DEPARTURES : SCREEN_PINNED;
+  sel_row = 0;
+  rows_clear();
+  text_layer_set_text(title_layer, screen_title());
+  refresh();
+}
+
 // Detail: long-press UP pins the viewed train; long-press DOWN unpins.
 // Pinned list: long-press DOWN unpins the selected pin.
 static void detail_pin_up(ClickRecognizerRef ref, void *ctx) {
@@ -600,6 +611,7 @@ static void list_config_provider(void *ctx) {
   window_long_click_subscribe(BUTTON_ID_UP, 700, detail_pin_up, NULL);
   window_long_click_subscribe(BUTTON_ID_DOWN, 700, unpin_down, NULL);
   window_long_click_subscribe(BUTTON_ID_SELECT, 900, open_station_long, NULL);
+  window_long_click_subscribe(BUTTON_ID_BACK, 900, toggle_list_long, NULL);
 }
 
 // ---- Station window -------------------------------------------------------------------
